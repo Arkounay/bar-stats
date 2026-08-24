@@ -33,6 +33,7 @@
     teamSlots: new Map(),
     multiples: null, // { signature, node } — cached small-multiples grid
     inGameColors: localStorage.getItem('inGameColors') === '1',
+    showT2Markers: localStorage.getItem('showT2Markers') !== '0',
     pinYou: false,
     showTable: false,
     activeChart: null,
@@ -961,6 +962,16 @@
       row.appendChild(group);
     }
 
+    if (t2Milestones().length) {
+      row.appendChild(checkToggle('T2 timings', state.showT2Markers,
+        'Show when the first player on each side ordered a T2 constructor.',
+        on => {
+          state.showT2Markers = on;
+          localStorage.setItem('showT2Markers', on ? '1' : '0');
+          renderDetail();
+        }));
+    }
+
     row.appendChild(segmented('Values', [
       { value: 'total', label: 'Cumulative' },
       { value: 'rate', label: 'Per minute' },
@@ -1087,12 +1098,40 @@
 
     requestAnimationFrame(() => {
       state.activeChart = Chart.lineChart(host, {
-        series, height: 320, yLabel: m.unit || '',
+        series,
+        annotations: state.showT2Markers ? t2Milestones() : [],
+        height: 320, yLabel: m.unit || '',
         formatValue: Chart.formatExact,
       });
       if (state.pinYou) applyEmphasis(null);
     });
     return card;
+  }
+
+  /**
+   * One T2 milestone per ally team: the earliest advanced-constructor order
+   * among all of that side's players. Replays carry orders rather than unit
+   * completion events, so this is the first observable moment of reaching T2.
+   */
+  function t2Milestones() {
+    const d = state.detail;
+    if (!d) return [];
+    const byID = teamIndex();
+    return d.allyTeams.map((at, i) => {
+      const first = at.teamIDs
+        .map(id => byID.get(id))
+        .filter(t => t && t.firstT2Constructor && Number.isFinite(t.firstT2Constructor.seconds))
+        .sort((a, b) => a.firstT2Constructor.seconds - b.firstT2Constructor.seconds)[0];
+      if (!first) return null;
+      const order = first.firstT2Constructor;
+      const side = allyLabel(at, '');
+      return {
+        time: order.seconds,
+        label: `T2 · Team ${at.id + 1}`,
+        color: seriesColor(i),
+        title: `${side}: ${first.name} ordered ${order.unit} at ${Chart.formatTime(order.seconds)}`,
+      };
+    }).filter(Boolean);
   }
 
   function seriesTable(series) {

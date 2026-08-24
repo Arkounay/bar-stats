@@ -77,9 +77,10 @@ const readBufferSize = 1 << 16
 func readDemoStream(r io.Reader, size int64, replay *Replay) error {
 	stream := io.LimitReader(r, size)
 	w := &streamWalker{
-		replay:       replay,
-		firstFactory: map[int]BuildOrder{},
-		startPos:     map[int]Position{},
+		replay:             replay,
+		firstFactory:       map[int]BuildOrder{},
+		firstT2Constructor: map[int]BuildOrder{},
+		startPos:           map[int]Position{},
 	}
 	w.walk(bufio.NewReaderSize(stream, readBufferSize))
 	w.apply()
@@ -111,8 +112,9 @@ type streamWalker struct {
 
 	// firstFactory is keyed by team ID. Build orders name a player, so a team
 	// nobody played never gets an entry.
-	firstFactory map[int]BuildOrder
-	startPos     map[int]Position
+	firstFactory       map[int]BuildOrder
+	firstT2Constructor map[int]BuildOrder
+	startPos           map[int]Position
 
 	// teamOfPlayer maps a network player number to the team it commanded,
 	// built once rather than scanned per packet.
@@ -228,15 +230,22 @@ func (w *streamWalker) command(b []byte, cmdOff int) {
 		return
 	}
 	unit := w.unitName(-cmdID)
-	if unit == "" || !isFactory(unit) {
+	if unit == "" {
 		return
 	}
 	team, ok := w.teamOfPlayer(int(b[playerOff]))
 	if !ok {
 		return
 	}
-	if _, seen := w.firstFactory[team]; !seen {
-		w.firstFactory[team] = BuildOrder{Unit: unit, Kind: factoryKind(unit), Frame: w.frame}
+	if isFactory(unit) {
+		if _, seen := w.firstFactory[team]; !seen {
+			w.firstFactory[team] = BuildOrder{Unit: unit, Kind: factoryKind(unit), Frame: w.frame}
+		}
+	}
+	if isT2Constructor(unit) {
+		if _, seen := w.firstT2Constructor[team]; !seen {
+			w.firstT2Constructor[team] = BuildOrder{Unit: unit, Frame: w.frame}
+		}
 	}
 }
 
@@ -275,7 +284,26 @@ func (w *streamWalker) apply() {
 		if order, ok := w.firstFactory[t.ID]; ok {
 			t.FirstFactory = &order
 		}
+		if order, ok := w.firstT2Constructor[t.ID]; ok {
+			t.FirstT2Constructor = &order
+		}
 	}
+}
+
+// t2Constructors is the set of mobile tech-2 builders players can order from
+// an advanced factory. The replay broadcasts internal unit names but not unit
+// metadata such as tech level, so this small stable set is necessarily named
+// here. Static and naval construction turrets are deliberately excluded: a
+// player has already reached T2 before they can build one.
+var t2Constructors = map[string]struct{}{
+	"armaca": {}, "armack": {}, "armacsub": {}, "armacv": {},
+	"coraca": {}, "corack": {}, "coracsub": {}, "coracv": {},
+	"legaca": {}, "legack": {}, "legacv": {}, "leganavyconsub": {},
+}
+
+func isT2Constructor(name string) bool {
+	_, ok := t2Constructors[name]
+	return ok
 }
 
 // factoryKinds gives the kind of factory a unit name denotes, in the words

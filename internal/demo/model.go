@@ -136,6 +136,11 @@ type Team struct {
 	// ordered none — a very short match, or a slot nobody played — and on
 	// summary decodes.
 	FirstFactory *BuildOrder `json:"firstFactory,omitempty"`
+	// FirstT2Constructor is the first advanced mobile constructor this team
+	// ordered from a factory. The stream records the order, not the moment the
+	// unit finished building. Nil when the team never ordered one and on
+	// summary decodes.
+	FirstT2Constructor *BuildOrder `json:"firstT2Constructor,omitempty"`
 
 	// Final is the last statistics sample, i.e. the team's totals for the
 	// match. It is retained when Samples are dropped, so a listing can show

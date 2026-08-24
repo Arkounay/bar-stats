@@ -32,9 +32,9 @@ type replayListItem struct {
 	PlayerCount int  `json:"playerCount"`
 	AICount     int  `json:"aiCount"`
 	// Format is the match shape, e.g. "8v8" or "FFA · 6 players".
-	Format      string        `json:"format"`
-	AllyTeams  []allyTeamRow `json:"allyTeams"`
-	FileSize   int64         `json:"fileSize"`
+	Format    string        `json:"format"`
+	AllyTeams []allyTeamRow `json:"allyTeams"`
+	FileSize  int64         `json:"fileSize"`
 
 	// Outcome for the configured player. YouPlayed is false when they were
 	// not in this match; YouWon is only meaningful when YouPlayed is true and
@@ -201,10 +201,10 @@ type detailAlly struct {
 
 // detailTeam carries one team's identity plus its full statistics series.
 type detailTeam struct {
-	ID         int     `json:"id"`
-	AllyTeamID int     `json:"allyTeamID"`
-	Name       string  `json:"name"`
-	Side       string  `json:"side"`
+	ID         int    `json:"id"`
+	AllyTeamID int    `json:"allyTeamID"`
+	Name       string `json:"name"`
+	Side       string `json:"side"`
 	// Color is the team's in-game colour. The charts do not encode series by
 	// it — in-game colours are arbitrary and fail contrast and
 	// colour-blindness checks — but the roster shows it so a team can be
@@ -222,12 +222,11 @@ type detailTeam struct {
 	Skill            string `json:"skill"`
 	SkillUncertainty string `json:"skillUncertainty"`
 
-	// StartPos is where this team placed its commander, and FirstFactory the
-	// first factory it ordered. Both come from the demo's packet stream rather
-	// than its statistics, so both are absent for a match that ended before
-	// they happened.
-	StartPos     *demo.Position `json:"startPos,omitempty"`
-	FirstFactory *openingBuild  `json:"firstFactory,omitempty"`
+	// These build timings come from the demo's packet stream rather than its
+	// statistics. They are absent when the corresponding order never happened.
+	StartPos           *demo.Position `json:"startPos,omitempty"`
+	FirstFactory       *openingBuild  `json:"firstFactory,omitempty"`
+	FirstT2Constructor *openingBuild  `json:"firstT2Constructor,omitempty"`
 
 	// Times is this team's sample times in seconds; Series maps a metric key
 	// to values at those times.
@@ -297,8 +296,9 @@ func newReplayDetail(r *demo.Replay, playerName string) replayDetail {
 			Series: map[string][]float64{},
 			Totals: map[string]float64{},
 
-			StartPos:     t.StartPos,
-			FirstFactory: newOpeningBuild(t.FirstFactory),
+			StartPos:           t.StartPos,
+			FirstFactory:       newOpeningBuild(t.FirstFactory),
+			FirstT2Constructor: newOpeningBuild(t.FirstT2Constructor),
 		}
 		if p, ok := byTeam[t.ID]; ok {
 			dt.APM = p.Stats.APM(float64(r.DurationSeconds))

@@ -441,6 +441,21 @@ select {
 
 .chart-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 
+.chart-annotation-line {
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+  opacity: 0.8;
+}
+
+.chart-annotation-label {
+  font-size: 10px;
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: var(--surface-1);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
 /*
  * Outlines the emphasised line in the ink colour, so it reads against the
  * surface whatever colour the line itself is. Dimming alone fails for in-game

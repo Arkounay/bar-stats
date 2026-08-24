@@ -91,8 +91,9 @@ func testReplay() *Replay {
 // TestReadDemoStreamExtractsOpening covers the whole packet walk: the frame
 // clock, the unit name table, start positions and the first factory per team.
 func TestReadDemoStreamExtractsOpening(t *testing.T) {
-	// Def IDs are one-based, so armlab is 2 and corvp is 4.
-	names := []string{"armsolar", "armlab", "corwin", "corvp", "armnanotcplat"}
+	// Def IDs are one-based, so armlab is 2, corvp is 4 and the constructors
+	// are 6 and 7.
+	names := []string{"armsolar", "armlab", "corwin", "corvp", "armnanotcplat", "armack", "coracv"}
 
 	var stream bytes.Buffer
 	stream.Write(chunk(10, unitDefsPacket(t, names)))
@@ -117,6 +118,13 @@ func TestReadDemoStreamExtractsOpening(t *testing.T) {
 	// A nano turret is not a factory, and a spectator commands no team.
 	stream.Write(chunk(82, commandPacket(0, -5, []float32{1, 2, 3, 0})))
 	stream.Write(chunk(83, commandPacket(2, -2, []float32{1, 2, 3, 0})))
+	// Alice reaches T2 first; a later constructor must not displace that time.
+	stream.Write(chunk(84, commandPacket(0, -6, nil)))
+	for i := 0; i < 30*simFPS; i++ {
+		stream.Write(chunk(85, newFramePacket()))
+	}
+	stream.Write(chunk(86, commandPacket(0, -7, nil)))
+	stream.Write(chunk(87, commandPacket(1, -7, nil)))
 
 	body := append(stream.Bytes(), []byte("TRAILER")...)
 	src := bytes.NewReader(body)
@@ -169,6 +177,21 @@ func TestReadDemoStreamExtractsOpening(t *testing.T) {
 	}
 	if got := bob.Seconds(); got < 59 || got > 61 {
 		t.Errorf("team 1 factory at %.1fs, want about 60", got)
+	}
+
+	aliceT2 := r.Teams[0].FirstT2Constructor
+	if aliceT2 == nil || aliceT2.Unit != "armack" {
+		t.Fatalf("team 0 T2 constructor = %+v, want first order armack", aliceT2)
+	}
+	if got := aliceT2.Seconds(); got < 59 || got > 61 {
+		t.Errorf("team 0 reached T2 at %.1fs, want about 60", got)
+	}
+	bobT2 := r.Teams[1].FirstT2Constructor
+	if bobT2 == nil || bobT2.Unit != "coracv" {
+		t.Fatalf("team 1 T2 constructor = %+v, want coracv", bobT2)
+	}
+	if got := bobT2.Seconds(); got < 89 || got > 91 {
+		t.Errorf("team 1 reached T2 at %.1fs, want about 90", got)
 	}
 }
 
@@ -234,6 +257,25 @@ func TestIsFactory(t *testing.T) {
 	} {
 		if isFactory(name) {
 			t.Errorf("isFactory(%q) = true, want false", name)
+		}
+	}
+}
+
+func TestIsT2Constructor(t *testing.T) {
+	for _, name := range []string{
+		"armaca", "armack", "armacsub", "armacv",
+		"coraca", "corack", "coracsub", "coracv",
+		"legaca", "legack", "legacv", "leganavyconsub",
+	} {
+		if !isT2Constructor(name) {
+			t.Errorf("isT2Constructor(%q) = false, want true", name)
+		}
+	}
+	for _, name := range []string{
+		"armca", "armck", "armcv", "armnanotct2", "armalab", "armhaca",
+	} {
+		if isT2Constructor(name) {
+			t.Errorf("isT2Constructor(%q) = true, want false", name)
 		}
 	}
 }

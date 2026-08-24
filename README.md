@@ -101,8 +101,9 @@ back before the next map loads.
 
 **Per match** — economy, combat and unit statistics over time, as cumulative
 totals or per-minute rates. Every metric at a glance in a small-multiples grid;
-click one to enlarge it. A roster with end-of-match totals, faction, chevron,
-lobby skill rating and APM.
+click one to enlarge it. Optional T2 timing markers show when the first player
+on each side ordered an advanced constructor. A roster with end-of-match
+totals, faction, chevron, lobby skill rating and APM.
 
 Set your player name in Settings and it marks which matches you won, adds a
 "Highlight me" toggle that picks your line out of a crowded chart, and builds:

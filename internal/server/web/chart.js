@@ -99,9 +99,12 @@ const Chart = (() => {
    * Renders a multi-series time-series line chart into host.
    *
    * series: [{ id, label, color, xs: number[], ys: number[] }]
+   * annotations: [{ time, label, color, title }]
    * Returns a controller with destroy().
    */
-  function lineChart(host, { series, height = 300, yLabel = '', formatValue = formatNumber }) {
+  function lineChart(host, {
+    series, annotations = [], height = 300, yLabel = '', formatValue = formatNumber,
+  }) {
     host.innerHTML = '';
     const visible = series.filter(s => s.xs.length > 0);
     if (!visible.length) {
@@ -184,7 +187,14 @@ const Chart = (() => {
 
       // Endpoint labels need room on the right; the y-axis needs room left.
       const showEndpointLabels = visible.length <= 4;
-      const margin = { top: 12, right: showEndpointLabels ? 78 : 16, bottom: 30, left: 56 };
+      // Milestone labels sit above the plotting area. Two staggered rows keep
+      // near-simultaneous events from writing over one another.
+      const margin = {
+        top: annotations.length ? 42 : 12,
+        right: showEndpointLabels ? 78 : 16,
+        bottom: 30,
+        left: 56,
+      };
       const plotW = Math.max(40, width - margin.left - margin.right);
       const plotH = Math.max(40, height - margin.top - margin.bottom);
 
@@ -223,6 +233,34 @@ const Chart = (() => {
         svg.appendChild(label);
       }
       svg.insertBefore(grid, svg.firstChild);
+
+      const visibleAnnotations = annotations
+        .filter(a => Number.isFinite(a.time) && a.time >= xMin && a.time <= xMax)
+        .sort((a, b) => a.time - b.time);
+      if (visibleAnnotations.length) {
+        const annotationLayer = el('g', { class: 'chart-annotations' });
+        visibleAnnotations.forEach((a, i) => {
+          const ax = x(a.time);
+          const group = el('g', { class: 'chart-annotation' });
+          if (a.title) {
+            const title = el('title');
+            title.textContent = a.title;
+            group.appendChild(title);
+          }
+          group.appendChild(paint(el('line', {
+            class: 'chart-annotation-line',
+            x1: ax, x2: ax, y1: margin.top, y2: margin.top + plotH,
+          }), { stroke: a.color }));
+          const label = paint(el('text', {
+            class: 'chart-annotation-label',
+            x: ax, y: 13 + (i % 2) * 15, 'text-anchor': 'middle',
+          }), { fill: a.color });
+          label.textContent = a.label;
+          group.appendChild(label);
+          annotationLayer.appendChild(group);
+        });
+        svg.appendChild(annotationLayer);
+      }
 
       const axis = el('g', { class: 'chart-axis' });
       axis.appendChild(el('line', {
